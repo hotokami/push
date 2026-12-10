@@ -102,6 +102,9 @@ class PushHostHandlers: NSObject, PUPushHostApi {
     /// consumed the launch tap, or when one is already stored, the tap is delivered as a normal
     /// `onNotificationTap` instead. The request identifier dedupes the later didReceive.
     static func captureTerminatedLaunchTap(userInfo: [AnyHashable: Any], identifier: String) {
+        // The same tap can reach both the early delegate and the scene connection options
+        // (a tap after a background launch without a scene). Handle it only once.
+        if sceneDeliveredTapIdentifier == identifier { return }
         if !terminatedLaunchTapConsumed, notificationTapWhichLaunchedAppUserInfo == nil {
             notificationTapWhichLaunchedAppUserInfo = userInfo
             launchTapFromScene = true

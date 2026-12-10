@@ -136,6 +136,12 @@ public typealias SwiftPushPlugin = PushPlugin
             didReceive response: UNNotificationResponse,
             withCompletionHandler completionHandler: @escaping () -> Void
         ) {
+            // Once the plugin is registered, its delegate wraps this one and has already delivered
+            // the tap before forwarding here. Handling it again would deliver it twice.
+            guard PushHostHandlers.notificationTapFlutterApi == nil else {
+                completionHandler()
+                return
+            }
             PushHostHandlers.captureTerminatedLaunchTap(
                 userInfo: response.notification.request.content.userInfo,
                 identifier: response.notification.request.identifier
