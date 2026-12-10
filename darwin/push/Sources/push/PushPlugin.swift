@@ -68,16 +68,23 @@ public class PushPlugin: NSObject, FlutterPlugin {
         @objc(scene:willConnectToSession:options:)
         public func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions?) -> Bool {
             guard let response = connectionOptions?.notificationResponse else { return false }
-            let userInfo = response.notification.request.content.userInfo
-            if !PushHostHandlers.terminatedLaunchTapConsumed,
-               PushHostHandlers.notificationTapWhichLaunchedAppUserInfo == nil {
-                PushHostHandlers.notificationTapWhichLaunchedAppUserInfo = userInfo
-                PushHostHandlers.launchTapFromScene = true
-            } else {
-                pushHostHandlers.deliverNotificationTap(userInfo)
-            }
-            PushHostHandlers.sceneDeliveredTapIdentifier = response.notification.request.identifier
+            PushHostHandlers.captureTerminatedLaunchTap(
+                userInfo: response.notification.request.content.userInfo,
+                identifier: response.notification.request.identifier
+            )
             return false
+        }
+
+        /// Installs a `didReceive`-only delegate before this plugin is registered.
+        ///
+        /// A background launch that never connects a scene (for example a location wake) has no
+        /// Flutter engine and no plugin delegate. A notification tap in that window is stored for
+        /// `notificationTapWhichLaunchedAppFromTerminated`. Does not replace an existing delegate:
+        /// later registration wraps whatever is already installed. Call from
+        /// `application(_:didFinishLaunchingWithOptions:)` before anything that wraps the delegate.
+        public static func installEarlyNotificationTapDelegateIfNeeded() {
+            guard UNUserNotificationCenter.current().delegate == nil else { return }
+            UNUserNotificationCenter.current().delegate = EarlyLaunchNotificationTapDelegate.shared
         }
 
         public func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) -> Bool {
@@ -118,4 +125,22 @@ public typealias SwiftPushPlugin = PushPlugin
 
 #if os(iOS)
     extension PushPlugin: FlutterSceneLifeCycleDelegate {}
+
+    /// Holds the tap that arrives before plugin registration. `didReceive` only: foreground
+    /// presentation stays with the plugin delegate that wraps this one.
+    final class EarlyLaunchNotificationTapDelegate: NSObject, UNUserNotificationCenterDelegate {
+        static let shared = EarlyLaunchNotificationTapDelegate()
+
+        func userNotificationCenter(
+            _: UNUserNotificationCenter,
+            didReceive response: UNNotificationResponse,
+            withCompletionHandler completionHandler: @escaping () -> Void
+        ) {
+            PushHostHandlers.captureTerminatedLaunchTap(
+                userInfo: response.notification.request.content.userInfo,
+                identifier: response.notification.request.identifier
+            )
+            completionHandler()
+        }
+    }
 #endif

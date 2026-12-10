@@ -91,9 +91,35 @@ class PushHostHandlers: NSObject, PUPushHostApi {
     static var terminatedLaunchTapConsumed = false
     /// True when the terminated launch tap came from the scene connection options (UIScene).
     static var launchTapFromScene = false
-    /// Request identifier of the tap already delivered from the scene connection options.
-    /// The matching didReceive for the same tap is skipped once.
+    /// Request identifier of a terminated-launch tap already stored (early delegate or scene
+    /// connection options). The matching didReceive for the same tap is skipped once.
     static var sceneDeliveredTapIdentifier: String? = nil
+
+    /// Stores a tap for `notificationTapWhichLaunchedAppFromTerminated`, once.
+    ///
+    /// Shared by the early delegate (installed before plugin registration, so a tap can arrive
+    /// with no scene and no Flutter engine) and by the scene connection options. After Dart has
+    /// consumed the launch tap, or when one is already stored, the tap is delivered as a normal
+    /// `onNotificationTap` instead. The request identifier dedupes the later didReceive.
+    static func captureTerminatedLaunchTap(userInfo: [AnyHashable: Any], identifier: String) {
+        if !terminatedLaunchTapConsumed, notificationTapWhichLaunchedAppUserInfo == nil {
+            notificationTapWhichLaunchedAppUserInfo = userInfo
+            launchTapFromScene = true
+        } else {
+            deliverStoredTapAsNotificationTap(userInfo)
+        }
+        sceneDeliveredTapIdentifier = identifier
+    }
+
+    /// Sends a tap that is not the terminated-launch tap. No-ops until the plugin (and its
+    /// Flutter API) exists; a tap in that window is the launch tap and is stored above instead.
+    private static func deliverStoredTapAsNotificationTap(_ userInfo: [AnyHashable: Any]) {
+        guard let api = notificationTapFlutterApi else { return }
+        api.onNotificationTapMessage(userInfo as! [String: Any]) { _ in }
+    }
+
+    /// Set while the plugin is registered, so a second tap can be delivered without the instance.
+    static var notificationTapFlutterApi: PUPushFlutterApi?
 
     let deviceTokenReadyDispatchGroup = DispatchGroup()
 
@@ -102,6 +128,7 @@ class PushHostHandlers: NSObject, PUPushHostApi {
         binaryMessenger: FlutterBinaryMessenger, originalDelegate: UNUserNotificationCenterDelegate?
     ) {
         pushFlutterApi = PUPushFlutterApi(binaryMessenger: binaryMessenger)
+        PushHostHandlers.notificationTapFlutterApi = pushFlutterApi
         delegate = UserNotificationCenterDelegateHandlers(
             with: originalDelegate, pushFlutterApi: pushFlutterApi
         )
@@ -190,10 +217,6 @@ class PushHostHandlers: NSObject, PUPushHostApi {
     }
 
     #if os(iOS)
-        func deliverNotificationTap(_ userInfo: [AnyHashable: Any]) {
-            pushFlutterApi.onNotificationTapMessage(userInfo as! [String: Any]) { _ in }
-        }
-
         func didReceiveRemoteNotification(
             _ application: UIApplication,
             didReceiveRemoteNotification userInfo: [AnyHashable: Any],
