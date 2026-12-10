@@ -36,19 +36,19 @@ class UserNotificationCenterDelegateHandlers: NSObject, UNUserNotificationCenter
 
     private var userTappedOnNotificationCount = 0
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        // A tap that connected a scene was already delivered from the scene connection options
+        // (as the terminated launch tap, or through onNotificationTap). Skip its didReceive once.
         let identifier = response.notification.request.identifier
-        // A tap can arrive twice: once from the scene connection options and once here.
-        // Skip by request identifier so whichever path comes first is delivered exactly once.
-        // The legacy launchOptions path has no identifier, so it keeps the count-based skip.
-        let alreadyHandled = !identifier.isEmpty
-            && PushHostHandlers.handledNotificationRequestIdentifiers.contains(identifier)
-        let skipLegacyLaunch = identifier.isEmpty
+        let skipSceneDelivered = PushHostHandlers.sceneDeliveredTapIdentifier == identifier
+        if skipSceneDelivered {
+            PushHostHandlers.sceneDeliveredTapIdentifier = nil
+        }
+        // Legacy launchOptions path (no UIScene): skip the first tap, which is returned by
+        // "Push.instance.notificationTapWhichLaunchedAppFromTerminated" instead.
+        let skipLegacyLaunch = !PushHostHandlers.launchTapFromScene
             && userTappedOnNotificationCount == 0
             && PushHostHandlers.notificationTapWhichLaunchedAppUserInfo != nil
-        if !alreadyHandled && !skipLegacyLaunch {
-            if !identifier.isEmpty {
-                PushHostHandlers.handledNotificationRequestIdentifiers.insert(identifier)
-            }
+        if !skipSceneDelivered && !skipLegacyLaunch {
             pushFlutterApi.onNotificationTapMessage(response.notification.request.content.userInfo as! [String: Any]) { _ in }
         }
 

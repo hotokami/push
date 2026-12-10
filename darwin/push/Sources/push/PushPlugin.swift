@@ -68,20 +68,15 @@ public class PushPlugin: NSObject, FlutterPlugin {
         @objc(scene:willConnectToSession:options:)
         public func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions?) -> Bool {
             guard let response = connectionOptions?.notificationResponse else { return false }
-            let identifier = response.notification.request.identifier
-            if !identifier.isEmpty, PushHostHandlers.handledNotificationRequestIdentifiers.contains(identifier) {
-                return false
-            }
-            if !identifier.isEmpty {
-                PushHostHandlers.handledNotificationRequestIdentifiers.insert(identifier)
-            }
             let userInfo = response.notification.request.content.userInfo
             if !PushHostHandlers.terminatedLaunchTapConsumed,
                PushHostHandlers.notificationTapWhichLaunchedAppUserInfo == nil {
                 PushHostHandlers.notificationTapWhichLaunchedAppUserInfo = userInfo
+                PushHostHandlers.launchTapFromScene = true
             } else {
                 pushHostHandlers.deliverNotificationTap(userInfo)
             }
+            PushHostHandlers.sceneDeliveredTapIdentifier = response.notification.request.identifier
             return false
         }
 

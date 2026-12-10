@@ -89,8 +89,11 @@ class PushHostHandlers: NSObject, PUPushHostApi {
     public static var notificationTapWhichLaunchedAppUserInfo: [AnyHashable: Any]? = nil
     /// True once Dart has read the terminated-launch tap (either getter).
     static var terminatedLaunchTapConsumed = false
-    /// Request identifiers already delivered or held as the terminated launch tap.
-    static var handledNotificationRequestIdentifiers = Set<String>()
+    /// True when the terminated launch tap came from the scene connection options (UIScene).
+    static var launchTapFromScene = false
+    /// Request identifier of the tap already delivered from the scene connection options.
+    /// The matching didReceive for the same tap is skipped once.
+    static var sceneDeliveredTapIdentifier: String? = nil
 
     let deviceTokenReadyDispatchGroup = DispatchGroup()
 
