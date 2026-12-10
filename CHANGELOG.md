@@ -9,6 +9,16 @@
   same name. `pluginClass: PushPlugin` is unchanged, so no app-side change is
   needed. `SwiftPushPlugin` remains as a typealias.
 
+### hotokami fork
+
+- iOS: a notification tap that launches the app (including from a killed state,
+  via `connectionOptions.notificationResponse`) is returned by
+  `notificationTapWhichLaunchedAppFromTerminated`. The same tap is delivered
+  exactly once, matched by the notification request identifier, whether it
+  arrives through the scene connection or `didReceive`.
+- Android: stop applying the Kotlin Gradle plugin from this plugin. The app's
+  Flutter toolchain applies it. Requires Flutter >= 3.44.0 / Dart ^3.12.0.
+
 ## 3.3.3
 
 - fix(android): lower java version back to 1.8
