@@ -36,6 +36,11 @@ public class PushPlugin: NSObject, FlutterPlugin {
         #endif
         super.init()
         registrar.addApplicationDelegate(self)
+        #if os(iOS)
+            if #available(iOS 13.0, *) {
+                registrar.addSceneDelegate(self)
+            }
+        #endif
     }
 
     public func application(_ application: DarwinApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
@@ -56,6 +61,28 @@ public class PushPlugin: NSObject, FlutterPlugin {
             }
 
             return true
+        }
+
+        /// A notification tap that creates a scene (killed app, or a background launch that had no
+        /// scene yet). Returns false so other plugins still see the connection options.
+        @objc(scene:willConnectToSession:options:)
+        public func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions?) -> Bool {
+            guard let response = connectionOptions?.notificationResponse else { return false }
+            let identifier = response.notification.request.identifier
+            if !identifier.isEmpty, PushHostHandlers.handledNotificationRequestIdentifiers.contains(identifier) {
+                return false
+            }
+            if !identifier.isEmpty {
+                PushHostHandlers.handledNotificationRequestIdentifiers.insert(identifier)
+            }
+            let userInfo = response.notification.request.content.userInfo
+            if !PushHostHandlers.terminatedLaunchTapConsumed,
+               PushHostHandlers.notificationTapWhichLaunchedAppUserInfo == nil {
+                PushHostHandlers.notificationTapWhichLaunchedAppUserInfo = userInfo
+            } else {
+                pushHostHandlers.deliverNotificationTap(userInfo)
+            }
+            return false
         }
 
         public func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) -> Bool {
@@ -93,3 +120,7 @@ public class PushPlugin: NSObject, FlutterPlugin {
 /// while the Swift target already depends on Objective-C for the pigeon types,
 /// and Swift Package Manager cannot express that cycle.
 public typealias SwiftPushPlugin = PushPlugin
+
+#if os(iOS)
+    extension PushPlugin: FlutterSceneLifeCycleDelegate {}
+#endif

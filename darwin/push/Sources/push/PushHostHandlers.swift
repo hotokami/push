@@ -87,6 +87,10 @@ class PushHostHandlers: NSObject, PUPushHostApi {
     private let delegate: UNUserNotificationCenterDelegate
     private let pushFlutterApi: PUPushFlutterApi
     public static var notificationTapWhichLaunchedAppUserInfo: [AnyHashable: Any]? = nil
+    /// True once Dart has read the terminated-launch tap (either getter).
+    static var terminatedLaunchTapConsumed = false
+    /// Request identifiers already delivered or held as the terminated launch tap.
+    static var handledNotificationRequestIdentifiers = Set<String>()
 
     let deviceTokenReadyDispatchGroup = DispatchGroup()
 
@@ -107,6 +111,7 @@ class PushHostHandlers: NSObject, PUPushHostApi {
     func notificationTapLaunchedTerminatedAppWithError(
         _: AutoreleasingUnsafeMutablePointer<FlutterError?>
     ) -> NSNumber? {
+        PushHostHandlers.terminatedLaunchTapConsumed = true
         if PushHostHandlers.notificationTapWhichLaunchedAppUserInfo != nil {
             return true
         } else {
@@ -117,6 +122,7 @@ class PushHostHandlers: NSObject, PUPushHostApi {
     func getNotificationTapWhichLaunchedTerminatedAppWithError(
         _: AutoreleasingUnsafeMutablePointer<FlutterError?>
     ) -> [String: Any]? {
+        PushHostHandlers.terminatedLaunchTapConsumed = true
         let userInfo = PushHostHandlers.notificationTapWhichLaunchedAppUserInfo
         return userInfo as? [String: Any]
     }
@@ -181,6 +187,10 @@ class PushHostHandlers: NSObject, PUPushHostApi {
     }
 
     #if os(iOS)
+        func deliverNotificationTap(_ userInfo: [AnyHashable: Any]) {
+            pushFlutterApi.onNotificationTapMessage(userInfo as! [String: Any]) { _ in }
+        }
+
         func didReceiveRemoteNotification(
             _ application: UIApplication,
             didReceiveRemoteNotification userInfo: [AnyHashable: Any],

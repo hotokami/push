@@ -36,10 +36,19 @@ class UserNotificationCenterDelegateHandlers: NSObject, UNUserNotificationCenter
 
     private var userTappedOnNotificationCount = 0
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-        // Prevents sending notification to users twice when their app is launched by a tap.
-        // We will send that one when the user requests for the "Push.instance.notificationTapWhichLaunchedAppFromTerminated" (Dart code)
-        let skip = userTappedOnNotificationCount == 0 && PushHostHandlers.notificationTapWhichLaunchedAppUserInfo != nil
-        if !skip {
+        let identifier = response.notification.request.identifier
+        // A tap can arrive twice: once from the scene connection options and once here.
+        // Skip by request identifier so whichever path comes first is delivered exactly once.
+        // The legacy launchOptions path has no identifier, so it keeps the count-based skip.
+        let alreadyHandled = !identifier.isEmpty
+            && PushHostHandlers.handledNotificationRequestIdentifiers.contains(identifier)
+        let skipLegacyLaunch = identifier.isEmpty
+            && userTappedOnNotificationCount == 0
+            && PushHostHandlers.notificationTapWhichLaunchedAppUserInfo != nil
+        if !alreadyHandled && !skipLegacyLaunch {
+            if !identifier.isEmpty {
+                PushHostHandlers.handledNotificationRequestIdentifiers.insert(identifier)
+            }
             pushFlutterApi.onNotificationTapMessage(response.notification.request.content.userInfo as! [String: Any]) { _ in }
         }
 
