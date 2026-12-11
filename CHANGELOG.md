@@ -1,3 +1,24 @@
+## 3.4.0
+
+- feat(darwin): add Swift Package Manager support. CocoaPods keeps working; both
+  build systems are supported side by side.
+- **Deployment targets raised to iOS 13.0 and macOS 10.15** (from iOS 11.0 and
+  macOS 10.14), to match the Swift Package Manager minimums. Every Flutter
+  version that still receives support already requires at least these.
+- The Objective-C `PushPlugin` trampoline was replaced by the Swift class of the
+  same name. `pluginClass: PushPlugin` is unchanged, so no app-side change is
+  needed. `SwiftPushPlugin` remains as a typealias.
+
+### hotokami fork
+
+- iOS: a notification tap that launches the app (including from a killed state,
+  via `connectionOptions.notificationResponse`) is returned by
+  `notificationTapWhichLaunchedAppFromTerminated`. The same tap is delivered
+  exactly once, matched by the notification request identifier, whether it
+  arrives through the scene connection or `didReceive`.
+- Android: stop applying the Kotlin Gradle plugin from this plugin. The app's
+  Flutter toolchain applies it. Requires Flutter >= 3.44.0 / Dart ^3.12.0.
+
 ## 3.3.3
 
 - fix(android): lower java version back to 1.8

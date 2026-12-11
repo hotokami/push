@@ -1,7 +1,9 @@
 import Foundation
-#if os(macOS)
-    // Needed on macOS, otherwise build won't find e.g. UNUserNotificationCenterDelegate. Optional on iOS.
-    import UserNotifications
+import UserNotifications
+
+// See the note in PushHostHandlers.swift.
+#if SWIFT_PACKAGE
+    import push_pigeon
 #endif
 
 class UserNotificationCenterDelegateHandlers: NSObject, UNUserNotificationCenterDelegate {
@@ -34,10 +36,19 @@ class UserNotificationCenterDelegateHandlers: NSObject, UNUserNotificationCenter
 
     private var userTappedOnNotificationCount = 0
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-        // Prevents sending notification to users twice when their app is launched by a tap.
-        // We will send that one when the user requests for the "Push.instance.notificationTapWhichLaunchedAppFromTerminated" (Dart code)
-        let skip = userTappedOnNotificationCount == 0 && PushHostHandlers.notificationTapWhichLaunchedAppUserInfo != nil
-        if !skip {
+        // A tap that connected a scene was already delivered from the scene connection options
+        // (as the terminated launch tap, or through onNotificationTap). Skip its didReceive once.
+        let identifier = response.notification.request.identifier
+        let skipSceneDelivered = PushHostHandlers.sceneDeliveredTapIdentifier == identifier
+        if skipSceneDelivered {
+            PushHostHandlers.sceneDeliveredTapIdentifier = nil
+        }
+        // Legacy launchOptions path (no UIScene): skip the first tap, which is returned by
+        // "Push.instance.notificationTapWhichLaunchedAppFromTerminated" instead.
+        let skipLegacyLaunch = !PushHostHandlers.launchTapFromScene
+            && userTappedOnNotificationCount == 0
+            && PushHostHandlers.notificationTapWhichLaunchedAppUserInfo != nil
+        if !skipSceneDelivered && !skipLegacyLaunch {
             pushFlutterApi.onNotificationTapMessage(response.notification.request.content.userInfo as! [String: Any]) { _ in }
         }
 
